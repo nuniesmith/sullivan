@@ -20,6 +20,15 @@ x-healthcheck-defaults: &healthcheck-defaults
   timeout: 10s
   retries: 3
 
+x-dns: &default-dns
+  # Explicit resolvers (Cloudflare + Google). Without this, a container whose
+  # network endpoint is missing at creation time falls back to the host's
+  # resolv.conf, which on sullivan is the systemd-resolved stub 127.0.0.53 --
+  # dead inside a container. That is what took prowlarr and qbittorrent
+  # offline after the 2026-11-29 outage: no DNS, no trackers, no indexer.
+  - 1.1.1.1
+  - 8.8.8.8
+
 x-nvidia-deploy: &nvidia-deploy
   resources:
     reservations:
@@ -272,6 +281,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8080"]
       <<: *healthcheck-defaults
       start_period: 60s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -303,6 +313,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:9696/ping"]
       <<: *healthcheck-defaults
       start_period: 40s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -327,6 +338,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8191/health"]
       <<: *healthcheck-defaults
       start_period: 30s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -360,6 +372,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8989/ping"]
       <<: *healthcheck-defaults
       start_period: 60s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -393,6 +406,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:7878/ping"]
       <<: *healthcheck-defaults
       start_period: 60s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -425,6 +439,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8686/ping"]
       <<: *healthcheck-defaults
       start_period: 60s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -453,6 +468,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:6767/ping"]
       <<: *healthcheck-defaults
       start_period: 40s
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -503,6 +519,7 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
     logging: *default-logging
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -566,6 +583,7 @@ services:
       - sonarr
       - radarr
       - lidarr
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -641,6 +659,7 @@ services:
     depends_on:
       - sonarr
       - radarr
+    dns: *default-dns
     networks:
       - download
     deploy:
@@ -679,6 +698,7 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:5452"]
       <<: *healthcheck-defaults
       start_period: 40s
+    dns: *default-dns
     networks:
       - utilities
       - download
