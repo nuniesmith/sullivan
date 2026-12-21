@@ -85,12 +85,6 @@ volumes:
   parlour_cache:
   parlour_podcasts:
 
-  # Parlour store review server (opt-in profile, disposable)
-  parlour_demo_db:
-  parlour_demo_media:
-  parlour_demo_artwork:
-  parlour_demo_cache:
-
   # Dispatcharr
   dispatcharr_data:
 
@@ -107,8 +101,6 @@ networks:
   monitoring:
     driver: bridge
   utilities:
-    driver: bridge
-  parlour-demo:
     driver: bridge
 
 services:
@@ -936,88 +928,6 @@ services:
       <<: *healthcheck-defaults
     networks:
       - media
-  # ===========================================================================
-  # PARLOUR STORE REVIEW SERVER (opt-in: COMPOSE_PROFILES=parlour-demo)
-  # ===========================================================================
-
-  # A second, disposable Parlour for App Store / Appstore reviewers, see
-  # docs/STORE-DEMO.md in the parlour repo. Nothing here touches the test
-  # instance above: its own database, volumes and network, no media mounts,
-  # no TMDB key. Its only library is a generated test pattern. Off unless
-  # .env sets COMPOSE_PROFILES=parlour-demo and the PARLOUR_DEMO_* secrets.
-  # Tailnet port only; the public HTTPS name is proxied from princess.
-  parlour-demo-media:
-    image: ghcr.io/nuniesmith/parlour:main
-    profiles: [parlour-demo]
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -e
-        t='Parlour Test Pattern (2026)'
-        cd /demo
-        [ -f "$$t/$$t.mp4" ] && exit 0
-        mkdir -p "$$t"
-        ffmpeg -nostdin -v error -f lavfi -i testsrc2=size=640x360:rate=24 \
-          -f lavfi -i sine=frequency=330 -t 300 -c:v libx264 -preset ultrafast \
-          -pix_fmt yuv420p -g 48 -c:a aac -af volume=0.1 -movflags +faststart "$$t/tmp.mp4"
-        printf '1\n00:00:01,000 --> 00:00:12,000\nWelcome to Parlour.\n' > "$$t/$$t.en.srt"
-        mv "$$t/tmp.mp4" "$$t/$$t.mp4"
-    volumes:
-      - parlour_demo_media:/demo
-    network_mode: none
-    logging: *default-logging
-
-  parlour-demo:
-    image: ghcr.io/nuniesmith/parlour:main
-    container_name: parlour-demo
-    profiles: [parlour-demo]
-    depends_on:
-      parlour-demo-db:
-        condition: service_healthy
-      parlour-demo-media:
-        condition: service_completed_successfully
-    environment:
-      TZ: ${TZ:-America/Toronto}
-      PARLOUR_DATABASE_URL: postgres://parlour:${PARLOUR_DEMO_DB_PASSWORD:-}@parlour-demo-db:5432/parlour?sslmode=disable
-      PARLOUR_PORT: 8585
-      PARLOUR_ADMIN_USER: ${PARLOUR_DEMO_ADMIN_USER:-demoadmin}
-      PARLOUR_ADMIN_PASSWORD: ${PARLOUR_DEMO_ADMIN_PASSWORD:-}
-      PARLOUR_STREAM_SECRET: ${PARLOUR_DEMO_STREAM_SECRET:-}
-      PARLOUR_COOKIE_SECURE: "true"
-      PARLOUR_URL_PUBLIC: ${PARLOUR_DEMO_URL:-}
-      PARLOUR_SERVER_NAME: Parlour review
-      PARLOUR_ARTWORK_DIR: /artwork
-      PARLOUR_CACHE_DIR: /cache
-    ports:
-      - "${TAILNET_BIND:-100.87.125.19}:8587:8585"
-    volumes:
-      - parlour_demo_media:/media:ro
-      - parlour_demo_artwork:/artwork
-      - parlour_demo_cache:/cache
-    restart: unless-stopped
-    logging: *default-logging
-    networks:
-      - parlour-demo
-
-  parlour-demo-db:
-    image: postgres:17
-    container_name: parlour-demo-db
-    profiles: [parlour-demo]
-    environment:
-      POSTGRES_DB: parlour
-      POSTGRES_USER: parlour
-      POSTGRES_PASSWORD: ${PARLOUR_DEMO_DB_PASSWORD:-}
-      TZ: ${TZ:-America/Toronto}
-    volumes:
-      - parlour_demo_db:/var/lib/postgresql/data
-    restart: unless-stopped
-    logging: *default-logging
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U parlour"]
-      <<: *healthcheck-defaults
-    networks:
-      - parlour-demo
-
   dispatcharr:
     # build:
     #   context: .
