@@ -105,8 +105,11 @@ jobs:
 
                       docker tag "$IMAGE:sha-$REVISION" "$IMAGE:main"
                       # --wait: Parlour's healthcheck answers only when its
-                      # database does.
-                      if ! docker compose up -d --no-deps --pull never --wait --wait-timeout 600 parlour; then
+                      # database does. --force-recreate: a merge that changes no
+                      # app code builds the same image under a new id. Compose
+                      # would leave the old container, and the check below,
+                      # which compares ids, would fail (2026-12-22).
+                      if ! docker compose up -d --no-deps --force-recreate --pull never --wait --wait-timeout 600 parlour; then
                         docker logs --tail 40 parlour 2>&1 || true
                         echo "❌ Parlour is not healthy on ${REVISION:0:7}. The database before it: $DUMP"
                         exit 1
