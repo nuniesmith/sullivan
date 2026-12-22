@@ -14,4 +14,5 @@ Read the shared agent context first: `soul.md` and `memory.md` (especially §1 a
 - qBittorrent download directories must be owned by the `actions` user (qbt runs as `actions`); a root-owned download dir silently stalls torrents (paid for once, 2026-11-20).
 - The `~/github/sullivan` clone on oryx is **stale** — don't treat it as the state of this repo; check origin or the deploy checkout.
 - After adding or removing a stateful service here, update sullivan's backup script (in `nuniesmith/scripts`) in the same change.
+- Parlour updates itself: its CI starts `update-parlour.yml` here after publishing an image, which dumps Parlour's database to `~/parlour-dumps` (the newest 7 are kept) and recreates only `parlour`.
 - Daily host updates run from the `actions` repo composite (10:23 UTC).
