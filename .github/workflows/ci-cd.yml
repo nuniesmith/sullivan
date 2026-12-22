@@ -36,6 +36,7 @@ on:
             - "scripts/monitoring/**"
             # Editing the daily updater is no reason to restart everything either.
             - ".github/workflows/daily-update.yml"
+            - ".github/workflows/update-parlour.yml"
     pull_request:
         branches: [main]
     workflow_dispatch:
