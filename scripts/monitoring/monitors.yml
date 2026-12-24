@@ -117,12 +117,11 @@ monitors:
     weak: true
 
   # ---------------- freddy ----------------
-  # PhotoPrism: /api/v1/status returns {"status":"operational"}. This is the
-  # exact check whose absence let PhotoPrism sit dead for four weeks.
-  - name: "photoprism"
+  # Immich answers {"res":"pong"} only when its server is up.
+  - name: "immich"
     type: keyword
-    url: "http://100.106.65.55:2342/api/v1/status"
-    keyword: "operational"
+    url: "http://100.106.65.55:2283/api/server/ping"
+    keyword: "pong"
   # Nextcloud status.php reports {"installed":true,...} only when the app works.
   - name: "nextcloud"
     type: keyword
