@@ -89,7 +89,18 @@ jobs:
 
                       # The exact commit, not the moving tag. Compose tracks
                       # `main`, so the commit is tagged as it locally.
-                      docker pull --quiet "$IMAGE:sha-$REVISION"
+                      # Only the download is retried: it changes nothing that
+                      # runs, and the registry can drop a connection
+                      # (2026-12-24).
+                      for attempt in 1 2 3; do
+                        if docker pull --quiet "$IMAGE:sha-$REVISION"; then break; fi
+                        if [ "$attempt" = 3 ]; then
+                          echo "❌ Could not download ${REVISION:0:7} after 3 attempts; Parlour was not touched"
+                          exit 1
+                        fi
+                        echo "⚠️  Download failed (attempt $attempt of 3), trying again"
+                        sleep $((attempt * 15))
+                      done
 
                       # Parlour migrates its database when it starts, and an
                       # older image refuses a newer database. This dump is the
