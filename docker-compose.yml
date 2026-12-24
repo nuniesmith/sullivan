@@ -46,6 +46,15 @@ x-media-volumes-rw: &media-volumes-rw
 
 # Named volumes for data/cache/databases only
 volumes:
+  # Media Service volumes
+  emby_data:
+  emby_cache:
+  emby_backup:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${BACKUP_DESTINATION:-/mnt/media/backup/emby}
 
   # Download Management volumes
   sonarr_data:
@@ -68,6 +77,12 @@ volumes:
   ytdl_mongodb:
   wiki_postgres:
 
+  # Parlour (test instance)
+  parlour_db:
+  parlour_artwork:
+  parlour_cache:
+  parlour_podcasts:
+
 # Custom networks for service isolation
 networks:
   frontend:
@@ -84,6 +99,64 @@ networks:
     driver: bridge
 
 services:
+  # =============================================================================
+  # MEDIA SERVICES
+  # =============================================================================
+
+  # emby - primary media server for movies, TV shows, and live TV
+  emby:
+    image: emby/embyserver
+    container_name: emby
+    security_opt:
+      - apparmor:unconfined
+    #runtime: nvidia
+    #deploy:
+    #    <<: *nvidia-deploy
+    #    resources:
+    #        limits:
+    #            memory: 4G
+    #        reservations:
+    #            devices:
+    #                - driver: nvidia
+    #                  count: all
+    #                  capabilities: [compute, utility, video]
+    environment:
+      <<: *common-env
+      LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-iHD}
+    volumes:
+      # DATA: Database, metadata, cache
+      - emby_data:/config
+      - emby_cache:/cache
+      # TRANSCODE: Temporary
+      - /tmp:/transcode
+      # MEDIA: media files (read-write for live TV recordings)
+      - ${MEDIA_PATH_MOVIES:-/mnt/media/movies}:/movies
+      - ${MEDIA_PATH_SHOWS:-/mnt/media/shows}:/shows
+      - ${MEDIA_PATH_MUSIC:-/mnt/media/music}:/music
+      - ${MEDIA_PATH_MUSIC_VIDEOS:-/mnt/media/music_videos}:/music_videos
+      - ${MEDIA_PATH_EDU:-/mnt/media/edu}:/edu
+      # BACKUP: For backups
+      - emby_backup:/backup
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "8096:8096"
+      - "8920:8920"
+    restart: always
+    logging: *default-logging
+    healthcheck:
+      # The emby/embyserver image ships no curl, so the old curl-based check
+      # never ran at all ("exec: curl: executable file not found in $PATH") and
+      # pinned Emby to "unhealthy" forever. It also probed /health, which is a
+      # Jellyfin route and 404s on Emby. busybox wget IS present, and
+      # /System/Info/Public is served by the Emby app itself, so this check goes
+      # red only when Emby is genuinely broken.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8096/System/Info/Public"]
+      <<: *healthcheck-defaults
+      start_period: 90s
+    networks:
+      - media
+
   # =============================================================================
   # DOWNLOAD MANAGEMENT
   # =============================================================================

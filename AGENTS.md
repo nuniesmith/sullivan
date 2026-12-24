@@ -1,6 +1,6 @@
 # AGENTS.md — sullivan
 
-Deployment repo for **sullivan**, the media stack host (Tailscale 100.87.125.19): Prowlarr, qBittorrent, Radarr, Sonarr, Lidarr, Plex, Emby, Dispatcharr. Application code lives elsewhere; this repo is the compose + services layout for the box. Deploys auto-run on merge to main from the checkout at `/home/actions/sullivan`.
+Deployment repo for **sullivan**, the media stack host (Tailscale 100.87.125.19): Prowlarr, qBittorrent, Radarr, Sonarr, Lidarr, Emby. Application code lives elsewhere; this repo is the compose + services layout for the box. Deploys auto-run on merge to main from the checkout at `/home/actions/sullivan`.
 
 ## Shared context
 

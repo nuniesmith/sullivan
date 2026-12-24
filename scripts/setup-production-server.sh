@@ -465,7 +465,6 @@ if [ "$reply" = "y" ] || [ "$reply" = "Y" ]; then
 
     # Media Services
     ufw allow 8096/tcp comment 'Emby'
-    ufw allow 32400/tcp comment 'Plex'
     
     # Download Management
     ufw allow 8989/tcp comment 'Sonarr'
