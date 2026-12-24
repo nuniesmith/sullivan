@@ -115,7 +115,7 @@ monitors:
   # Immich answers {"res":"pong"} only when its server is up.
   - name: "immich"
     type: keyword
-    url: "http://100.106.65.55:2283/api/server/ping"
+    url: "http://100.113.72.63:2283/api/server/ping"
     keyword: "pong"
   # Nextcloud status.php reports {"installed":true,...} only when the app works.
   - name: "nextcloud"
@@ -156,14 +156,10 @@ monitors:
   - name: "docker: nextcloud-cron"
     type: docker
     docker_container: nextcloud-cron
-  - name: "docker: shelfmark-worker"
+  # The Discord bot and the book worker; the API is checked above.
+  - name: "docker: managarr"
     type: docker
-    docker_container: shelfmark-worker
-  # The household's one Discord bot; it replaced shelfmark-bot on the same
-  # token (nuniesmith/discordarr).
-  - name: "docker: discordarr"
-    type: docker
-    docker_container: discordarr
+    docker_container: managarr
   - name: "docker: homeassistant"
     type: docker
     docker_container: homeassistant
