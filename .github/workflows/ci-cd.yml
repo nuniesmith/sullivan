@@ -1,10 +1,10 @@
 # ============================================================================
 # CI/CD Pipeline for SULLIVAN - Media Server
 # ============================================================================
-# Home media server running Emby, Sonarr, Radarr, etc.
+# Home media server running Sonarr, Radarr, etc.
 # Repository: nuniesmith/sullivan
 #
-# Services: emby, sonarr, radarr, lidarr, prowlarr, bazarr, qbittorrent,
+# Services: sonarr, radarr, lidarr, prowlarr, bazarr, qbittorrent,
 #           calibre, tdarr, recyclarr
 #
 # Features:
@@ -36,7 +36,6 @@ on:
             - "scripts/monitoring/**"
             # Editing the daily updater is no reason to restart everything either.
             - ".github/workflows/daily-update.yml"
-            - ".github/workflows/update-parlour.yml"
     pull_request:
         branches: [main]
     workflow_dispatch:
@@ -202,8 +201,6 @@ jobs:
                       # Service ports for nginx proxy from Freddy
                       SERVICE_PORTS=(
                         22      # SSH
-                        8096    # Emby
-                        8920    # Emby HTTPS
                         8080    # qBittorrent
                         9696    # Prowlarr
                         6767    # Bazarr
@@ -417,7 +414,7 @@ jobs:
               if: always() && steps.deploy.outcome == 'success'
               uses: nuniesmith/actions/.github/actions/health-check@main
               with:
-                  containers: emby sonarr radarr lidarr prowlarr bazarr qbittorrent tdarr
+                  containers: sonarr radarr lidarr prowlarr bazarr qbittorrent tdarr
                   ssh-host: ${{ secrets.SULLIVAN_TAILSCALE_IP }}
                   ssh-port: ${{ secrets.SSH_PORT || '22' }}
                   ssh-user: ${{ secrets.SSH_USER || 'actions' }}

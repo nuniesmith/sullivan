@@ -46,16 +46,6 @@ x-media-volumes-rw: &media-volumes-rw
 
 # Named volumes for data/cache/databases only
 volumes:
-  # Media Service volumes
-  emby_data:
-  emby_cache:
-  emby_backup:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ${BACKUP_DESTINATION:-/mnt/media/backup/emby}
-
   # Download Management volumes
   sonarr_data:
   radarr_data:
@@ -77,12 +67,6 @@ volumes:
   ytdl_mongodb:
   wiki_postgres:
 
-  # Parlour (test instance)
-  parlour_db:
-  parlour_artwork:
-  parlour_cache:
-  parlour_podcasts:
-
 # Custom networks for service isolation
 networks:
   frontend:
@@ -99,64 +83,6 @@ networks:
     driver: bridge
 
 services:
-  # =============================================================================
-  # MEDIA SERVICES
-  # =============================================================================
-
-  # emby - primary media server for movies, TV shows, and live TV
-  emby:
-    image: emby/embyserver
-    container_name: emby
-    security_opt:
-      - apparmor:unconfined
-    #runtime: nvidia
-    #deploy:
-    #    <<: *nvidia-deploy
-    #    resources:
-    #        limits:
-    #            memory: 4G
-    #        reservations:
-    #            devices:
-    #                - driver: nvidia
-    #                  count: all
-    #                  capabilities: [compute, utility, video]
-    environment:
-      <<: *common-env
-      LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-iHD}
-    volumes:
-      # DATA: Database, metadata, cache
-      - emby_data:/config
-      - emby_cache:/cache
-      # TRANSCODE: Temporary
-      - /tmp:/transcode
-      # MEDIA: media files (read-write for live TV recordings)
-      - ${MEDIA_PATH_MOVIES:-/mnt/media/movies}:/movies
-      - ${MEDIA_PATH_SHOWS:-/mnt/media/shows}:/shows
-      - ${MEDIA_PATH_MUSIC:-/mnt/media/music}:/music
-      - ${MEDIA_PATH_MUSIC_VIDEOS:-/mnt/media/music_videos}:/music_videos
-      - ${MEDIA_PATH_EDU:-/mnt/media/edu}:/edu
-      # BACKUP: For backups
-      - emby_backup:/backup
-    devices:
-      - /dev/dri:/dev/dri
-    ports:
-      - "8096:8096"
-      - "8920:8920"
-    restart: always
-    logging: *default-logging
-    healthcheck:
-      # The emby/embyserver image ships no curl, so the old curl-based check
-      # never ran at all ("exec: curl: executable file not found in $PATH") and
-      # pinned Emby to "unhealthy" forever. It also probed /health, which is a
-      # Jellyfin route and 404s on Emby. busybox wget IS present, and
-      # /System/Info/Public is served by the Emby app itself, so this check goes
-      # red only when Emby is genuinely broken.
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8096/System/Info/Public"]
-      <<: *healthcheck-defaults
-      start_period: 90s
-    networks:
-      - media
-
   # =============================================================================
   # DOWNLOAD MANAGEMENT
   # =============================================================================
@@ -446,7 +372,7 @@ services:
       MEDIA_SEED_DAYS: ${MEDIA_SEED_DAYS:-}
       DISCORD_MEDIA_WEBHOOK_URL: ${DISCORD_MEDIA_WEBHOOK_URL:-}
       EMBY_API_KEY: ${EMBY_API_KEY:-}
-      EMBY_HOST_FOR_ARRS: ${EMBY_HOST_FOR_ARRS:-100.87.125.19}
+      EMBY_HOST_FOR_ARRS: ${EMBY_HOST_FOR_ARRS:-100.113.72.63}
       QBITTORRENT_URL: http://qbittorrent:8080
       QBITTORRENT_USERNAME: ${QBITTORRENT_USERNAME:-}
       QBITTORRENT_PASSWORD: ${QBITTORRENT_PASSWORD:-}
@@ -800,74 +726,3 @@ services:
       resources:
         limits:
           memory: 512M
-
-
-  # ===========================================================================
-  # PARLOUR (TEST INSTANCE)
-  # ===========================================================================
-
-  # parlour - media server under evaluation alongside emby (2026-11-27).
-  # Image is published by the parlour repo's CI on main. Media mounts are
-  # READ-ONLY: parlour indexes and streams the existing library in place
-  # and must never write to it. Published on the tailnet address only,
-  # like prowlarr/qbittorrent. Secrets live in the on-box .env
-  # (PARLOUR_DB_PASSWORD, PARLOUR_ADMIN_PASSWORD, PARLOUR_STREAM_SECRET,
-  # TMDB_API_KEY) - never in git.
-  parlour:
-    image: ghcr.io/nuniesmith/parlour:main
-    container_name: parlour
-    depends_on:
-      parlour-db:
-        condition: service_healthy
-    environment:
-      TZ: ${TZ:-America/Toronto}
-      PARLOUR_DATABASE_URL: postgres://parlour:${PARLOUR_DB_PASSWORD}@parlour-db:5432/parlour?sslmode=disable
-      PARLOUR_PORT: 8585
-      PARLOUR_LOG_LEVEL: ${PARLOUR_LOG_LEVEL:-info}
-      PARLOUR_ADMIN_USER: ${PARLOUR_ADMIN_USER:-admin}
-      PARLOUR_ADMIN_PASSWORD: ${PARLOUR_ADMIN_PASSWORD}
-      PARLOUR_STREAM_SECRET: ${PARLOUR_STREAM_SECRET}
-      PARLOUR_COOKIE_SECURE: "false"
-      PARLOUR_TMDB_API_KEY: ${TMDB_API_KEY:-}
-      PARLOUR_ARTWORK_DIR: /artwork
-      PARLOUR_CACHE_DIR: /cache
-      PARLOUR_SERVER_NAME: ${PARLOUR_SERVER_NAME:-Parlour (sullivan test)}
-    ports:
-      - "100.87.125.19:8585:8585"
-    volumes:
-      # MEDIA: the existing library, read-only (see note above)
-      - ${MEDIA_PATH_MOVIES:-/mnt/media/movies}:/media/movies:ro
-      - ${MEDIA_PATH_SHOWS:-/mnt/media/shows}:/media/shows:ro
-      - ${MEDIA_PATH_MUSIC:-/mnt/media/music}:/media/music:ro
-      - ${MEDIA_PATH_MUSIC_VIDEOS:-/mnt/media/music_videos}:/media/music_videos:ro
-      - ${MEDIA_PATH_EDU:-/mnt/media/edu}:/media/edu:ro
-      - ${MEDIA_PATH_AUDIOBOOKS:-/mnt/media/books/audiobooks}:/media/audiobooks:ro
-      - ${MEDIA_PATH_EBOOKS:-/mnt/media/ebooks}:/media/ebooks:ro
-      # DATA: parlour's own state (artwork, cache, podcast downloads)
-      - parlour_artwork:/artwork
-      - parlour_cache:/cache
-      - parlour_podcasts:/podcasts
-    restart: unless-stopped
-    logging: *default-logging
-    networks:
-      - media
-
-  # parlour-db - parlour's Postgres (mirrors the wiki-postgres pattern)
-  parlour-db:
-    image: postgres:17
-    container_name: parlour-db
-    environment:
-      POSTGRES_DB: parlour
-      POSTGRES_USER: parlour
-      POSTGRES_PASSWORD: ${PARLOUR_DB_PASSWORD}
-      TZ: ${TZ:-America/Toronto}
-    volumes:
-      # DATA: Database files
-      - parlour_db:/var/lib/postgresql/data
-    logging: *default-logging
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U parlour"]
-      <<: *healthcheck-defaults
-    networks:
-      - media

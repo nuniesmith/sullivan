@@ -40,8 +40,11 @@ monitors:
   # Verified 2026-09-22: returns JSON containing "Version".
   - name: "emby"
     type: keyword
-    url: "http://100.87.125.19:8096/System/Info/Public"
+    url: "http://100.113.72.63:8096/System/Info/Public"
     keyword: "Version"
+  - name: "parlour"
+    type: http
+    url: "http://100.113.72.63:8585/healthz"
 
   # ---------------- *arr stack ----------------
   # /ping returns {"status": "OK"} on a healthy *arr instance.
