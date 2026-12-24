@@ -1,10 +1,10 @@
 # ============================================================================
 # CI/CD Pipeline for SULLIVAN - Media Server
 # ============================================================================
-# Home media server running Emby, Plex, Sonarr, Radarr, etc.
+# Home media server running Emby, Sonarr, Radarr, etc.
 # Repository: nuniesmith/sullivan
 #
-# Services: emby, plex, sonarr, radarr, lidarr, prowlarr, bazarr, qbittorrent,
+# Services: emby, sonarr, radarr, lidarr, prowlarr, bazarr, qbittorrent,
 #           calibre, tdarr, recyclarr
 #
 # Features:
@@ -204,7 +204,6 @@ jobs:
                         22      # SSH
                         8096    # Emby
                         8920    # Emby HTTPS
-                        32400   # Plex
                         8080    # qBittorrent
                         9696    # Prowlarr
                         6767    # Bazarr
@@ -244,11 +243,6 @@ jobs:
                         else
                           echo "  ⚠️ FREDDY_TAILSCALE_IP not set, allowing Tailscale interface only"
                         fi
-
-                        # Allow Plex additional ports
-                        sudo ufw allow 32410:32414/tcp comment 'Plex' 2>/dev/null || true
-                        sudo ufw allow 32410:32414/udp comment 'Plex' 2>/dev/null || true
-                        sudo ufw allow 1900/udp comment 'Plex DLNA' 2>/dev/null || true
 
                         # Allow qBittorrent torrent port
                         sudo ufw allow 60000/tcp comment 'qBittorrent' 2>/dev/null || true
@@ -423,7 +417,7 @@ jobs:
               if: always() && steps.deploy.outcome == 'success'
               uses: nuniesmith/actions/.github/actions/health-check@main
               with:
-                  containers: emby plex sonarr radarr lidarr prowlarr bazarr qbittorrent tdarr
+                  containers: emby sonarr radarr lidarr prowlarr bazarr qbittorrent tdarr
                   ssh-host: ${{ secrets.SULLIVAN_TAILSCALE_IP }}
                   ssh-port: ${{ secrets.SSH_PORT || '22' }}
                   ssh-user: ${{ secrets.SSH_USER || 'actions' }}
