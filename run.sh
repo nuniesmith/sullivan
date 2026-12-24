@@ -42,8 +42,6 @@ SERVICES=(
     "sonarr" "radarr" "lidarr" "bazarr"
     # Post-processing (depends on ARR stack)
     "unpackerr" "recyclarr"
-    # Media servers
-    "emby"
     # Media processing
     "tdarr"
     # Book management
@@ -180,7 +178,7 @@ cleanup_orphans() {
 
     # Find and remove any stopped containers with sullivan-related names
     local orphans
-    orphans=$(docker ps -a --filter "status=exited" --filter "status=dead" --format "{{.Names}}" | grep -E "sullivan|emby|sonarr|radarr|lidarr|qbittorrent|prowlarr|bazarr|calibre|mealie|grocy|wiki|duplicati|ytdl|filebot|seerr|unpackerr|flaresolverr|tdarr|recyclarr" || true)
+    orphans=$(docker ps -a --filter "status=exited" --filter "status=dead" --format "{{.Names}}" | grep -E "sullivan|sonarr|radarr|lidarr|qbittorrent|prowlarr|bazarr|calibre|mealie|grocy|wiki|duplicati|ytdl|filebot|seerr|unpackerr|flaresolverr|tdarr|recyclarr" || true)
 
     if [[ -n "$orphans" ]]; then
         log INFO "Removing orphan containers:"
@@ -693,9 +691,6 @@ show_endpoints() {
     echo ""
     log HEADER "Service Endpoints"
 
-    echo "Media Servers:"
-    echo "  Emby:            http://localhost:8096"
-    echo ""
     echo "Download Management:"
     echo "  qBittorrent:     http://localhost:8080"
     echo "  Prowlarr:        http://localhost:9696"
@@ -766,7 +761,6 @@ ${BOLD}Commands:${NC}
 ${BOLD}Services:${NC}
     Specify service names to target specific services, or omit for all.
 
-    Media:      emby
     Downloads:  qbittorrent, prowlarr, sonarr, radarr, lidarr, bazarr, flaresolverr
     Processing: tdarr, recyclarr, unpackerr
     Books:      calibre, calibre-web
@@ -775,10 +769,10 @@ ${BOLD}Services:${NC}
 
 ${BOLD}Examples:${NC}
     $(basename "$0") start                    # Start all services
-    $(basename "$0") start emby sonarr        # Start only emby and sonarr
+    $(basename "$0") start sonarr radarr      # Start only sonarr and radarr
     $(basename "$0") stop                     # Stop all services
     $(basename "$0") rebuild sonarr radarr    # Rebuild ARR services
-    $(basename "$0") logs emby                # Tail emby logs
+    $(basename "$0") logs sonarr              # Tail sonarr logs
     $(basename "$0") cleanup                  # Full Docker cleanup
 
 ${BOLD}Files:${NC}
