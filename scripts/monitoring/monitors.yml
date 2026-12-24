@@ -153,14 +153,10 @@ monitors:
   - name: "docker: nextcloud-cron"
     type: docker
     docker_container: nextcloud-cron
-  - name: "docker: shelfmark-worker"
+  # The Discord bot and the book worker; the API is checked above.
+  - name: "docker: managarr"
     type: docker
-    docker_container: shelfmark-worker
-  # The household's one Discord bot; it replaced shelfmark-bot on the same
-  # token (nuniesmith/discordarr).
-  - name: "docker: discordarr"
-    type: docker
-    docker_container: discordarr
+    docker_container: managarr
   - name: "docker: homeassistant"
     type: docker
     docker_container: homeassistant
