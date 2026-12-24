@@ -112,7 +112,7 @@ monitors:
   # Immich answers {"res":"pong"} only when its server is up.
   - name: "immich"
     type: keyword
-    url: "http://100.106.65.55:2283/api/server/ping"
+    url: "http://100.113.72.63:2283/api/server/ping"
     keyword: "pong"
   # Nextcloud status.php reports {"installed":true,...} only when the app works.
   - name: "nextcloud"
