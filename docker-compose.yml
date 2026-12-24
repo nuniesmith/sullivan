@@ -46,6 +46,17 @@ x-media-volumes-rw: &media-volumes-rw
 
 # Named volumes for data/cache/databases only
 volumes:
+  # Media Service volumes
+  emby_data:
+  emby_cache:
+  emby_backup:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${BACKUP_DESTINATION:-/mnt/media/backup/emby}
+  plex_data:
+  plex_cache:
 
   # Download Management volumes
   sonarr_data:
@@ -68,6 +79,15 @@ volumes:
   ytdl_mongodb:
   wiki_postgres:
 
+  # Parlour (test instance)
+  parlour_db:
+  parlour_artwork:
+  parlour_cache:
+  parlour_podcasts:
+
+  # Dispatcharr
+  dispatcharr_data:
+
 # Custom networks for service isolation
 networks:
   frontend:
@@ -84,6 +104,116 @@ networks:
     driver: bridge
 
 services:
+  # =============================================================================
+  # MEDIA SERVICES
+  # =============================================================================
+
+  # emby - primary media server for movies, TV shows, and live TV
+  emby:
+    image: emby/embyserver
+    container_name: emby
+    security_opt:
+      - apparmor:unconfined
+    #runtime: nvidia
+    #deploy:
+    #    <<: *nvidia-deploy
+    #    resources:
+    #        limits:
+    #            memory: 4G
+    #        reservations:
+    #            devices:
+    #                - driver: nvidia
+    #                  count: all
+    #                  capabilities: [compute, utility, video]
+    environment:
+      <<: *common-env
+      LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-iHD}
+    volumes:
+      # DATA: Database, metadata, cache
+      - emby_data:/config
+      - emby_cache:/cache
+      # TRANSCODE: Temporary
+      - /tmp:/transcode
+      # MEDIA: media files (read-write for live TV recordings)
+      - ${MEDIA_PATH_MOVIES:-/mnt/media/movies}:/movies
+      - ${MEDIA_PATH_SHOWS:-/mnt/media/shows}:/shows
+      - ${MEDIA_PATH_MUSIC:-/mnt/media/music}:/music
+      - ${MEDIA_PATH_MUSIC_VIDEOS:-/mnt/media/music_videos}:/music_videos
+      - ${MEDIA_PATH_EDU:-/mnt/media/edu}:/edu
+      # BACKUP: For backups
+      - emby_backup:/backup
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "8096:8096"
+      - "8920:8920"
+    restart: always
+    logging: *default-logging
+    healthcheck:
+      # The emby/embyserver image ships no curl, so the old curl-based check
+      # never ran at all ("exec: curl: executable file not found in $PATH") and
+      # pinned Emby to "unhealthy" forever. It also probed /health, which is a
+      # Jellyfin route and 404s on Emby. busybox wget IS present, and
+      # /System/Info/Public is served by the Emby app itself, so this check goes
+      # red only when Emby is genuinely broken.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8096/System/Info/Public"]
+      <<: *healthcheck-defaults
+      start_period: 90s
+    networks:
+      - media
+
+  # plex - music streaming (Plexamp) + lifetime Plex Pass
+  plex:
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex
+    #runtime: nvidia
+    #deploy:
+    #    <<: *nvidia-deploy
+    #    resources:
+    #        limits:
+    #            memory: 4G
+    #        reservations:
+    #            devices:
+    #                - driver: nvidia
+    #                  count: all
+    #                  capabilities: [compute, utility, video]
+    environment:
+      <<: *common-env
+      VERSION: docker
+      LIBVA_DRIVER_NAME: ${LIBVA_DRIVER_NAME:-iHD}
+      PLEX_CLAIM: claim-zTtSxcWvxoUzxPD5FC1V
+    volumes:
+      # DATA: Database, metadata, cache
+      - plex_data:/config
+      - plex_cache:/cache
+      # TRANSCODE: Temporary
+      - /tmp:/transcode
+      # MEDIA: Read-write media files for full media management
+      - ${MEDIA_PATH_MOVIES:-/mnt/media/movies}:/movies:rw
+      - ${MEDIA_PATH_SHOWS:-/mnt/media/shows}:/shows:rw
+      - ${MEDIA_PATH_MUSIC:-/mnt/media/music}:/music:rw
+      - ${MEDIA_PATH_MUSIC_VIDEOS:-/mnt/media/music_videos}:/music_videos:rw
+      - ${MEDIA_PATH_EDU:-/mnt/media/edu}:/edu:rw
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "32400:32400"
+      - "1900:1900"
+      - "5353:5353"
+      - "32410:32410"
+      - "32412:32412"
+      - "32413:32413"
+      - "32414:32414"
+      - "32469:32469"
+    restart: always
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:32400/identity"]
+      <<: *healthcheck-defaults
+      start_period: 90s
+    networks:
+      - media
+
   # =============================================================================
   # DOWNLOAD MANAGEMENT
   # =============================================================================
@@ -798,3 +928,44 @@ services:
       <<: *healthcheck-defaults
     networks:
       - media
+  dispatcharr:
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    image: ghcr.io/dispatcharr/dispatcharr:latest
+    restart: unless-stopped
+    container_name: dispatcharr
+    ports:
+      - 9191:9191
+    volumes:
+      - dispatcharr_data:/data
+    environment:
+      - DISPATCHARR_ENV=aio
+      - REDIS_HOST=localhost
+      - CELERY_BROKER_URL=redis://localhost:6379/0
+      - DISPATCHARR_LOG_LEVEL=info
+      # Legacy CPU Support (Optional)
+      # Uncomment to enable legacy NumPy build for older CPUs (circa 2009)
+      # that lack support for newer baseline CPU features
+      #- USE_LEGACY_NUMPY=true
+      # Process Priority Configuration (Optional)
+      # Lower values = higher priority. Range: -20 (highest) to 19 (lowest)
+      # Negative values require cap_add: SYS_NICE (uncomment below)
+      #- UWSGI_NICE_LEVEL=-5   # uWSGI/FFmpeg/Streaming (default: 0, recommended: -5 for high priority)
+      #- CELERY_NICE_LEVEL=5   # Celery/EPG/Background tasks (default: 5, low priority)
+    #
+    # Uncomment to enable high priority for streaming (required if UWSGI_NICE_LEVEL < 0)
+    #cap_add:
+    #  - SYS_NICE
+    # Optional for hardware acceleration
+    #devices:
+    #  - /dev/dri:/dev/dri  # For Intel/AMD GPU acceleration (VA-API)
+    # Uncomment the following lines for NVIDIA GPU support
+    # NVidia GPU support (requires NVIDIA Container Toolkit)
+    #deploy:
+    #  resources:
+    #      reservations:
+    #          devices:
+    #              - driver: nvidia
+    #                count: all
+    #                capabilities: [gpu]
